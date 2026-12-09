@@ -6,17 +6,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as html;
 
-import 'io_service_base.dart';
+import '../../interfaces/folder_picker.dart';
+import '../../interfaces/local_channel.dart';
+import 'base.dart';
 
 class WasmIOService implements IOService {
   WasmIOService({
-    required this.config,
     required this.picker,
+    required this.settingsPrefix,
     required this.localSettings,
   });
 
-  final IOServiceConfig config;
   final PickerIO picker;
+  final String settingsPrefix;
   final LocalSettingsIO localSettings;
 
   Never _noFilesystem() => throw UnsupportedError(
@@ -33,10 +35,7 @@ class WasmIOService implements IOService {
   Future<String> getDownloadsDir() async => _noFilesystem();
 
   @override
-  Future<String> getDatabasePath() async => _noFilesystem();
-
-  @override
-  Future<String> getTorrentPersistencePath() async => _noFilesystem();
+  Future<String> getTempDir() async => _noFilesystem();
 
   @override
   Future<bool> fileExists(String path) async => _noFilesystem();
@@ -46,6 +45,9 @@ class WasmIOService implements IOService {
 
   @override
   Future<void> writeFile(String path, String content) async => _noFilesystem();
+
+  @override
+  Future<void> deleteFile(String path) async => _noFilesystem();
 
   @override
   Future<void> createDirectory(String path, {bool recursive = false}) async =>
@@ -62,6 +64,16 @@ class WasmIOService implements IOService {
       _noFilesystem();
 
   @override
+  String get executablePath => '';
+
+  @override
+  Future<LocalChannel> connect(String host, int port) async => _noFilesystem();
+
+  @override
+  Future<LocalServer> bind(String host, {int port = 0}) async =>
+      _noFilesystem();
+
+  @override
   Future<Uri?> pickDirectory(
     BuildContext context, {
     String? initialPath,
@@ -74,7 +86,10 @@ class WasmIOService implements IOService {
   Future<void> setPermissions(String path, String mode) async {}
 
   @override
-  Future<String> getTempDir() async => _noFilesystem();
+  Future<bool> openPath(String path) async => false;
+
+  @override
+  Future<bool> revealInFolder(String path) async => false;
 
   @override
   Future<PickFileResult?> pickFile({List<String>? allowedExtensions}) =>
@@ -176,14 +191,18 @@ class BrowserLocalSettingsIO implements LocalSettingsIO {
 }
 
 /// `<input type="file">` picker.
+///
+/// Browsers have no portable directory chooser, so apps may provide one.
 class BrowserFilePickerIO implements PickerIO {
-  const BrowserFilePickerIO();
+  const BrowserFilePickerIO({this.directoryPicker});
+
+  final DirectoryPicker? directoryPicker;
 
   @override
   Future<String?> pickDirectory(
     BuildContext context, {
     String? initialPath,
-  }) async => null;
+  }) async => directoryPicker?.call(context, initialPath);
 
   @override
   Future<PickFileResult?> pickFile({List<String>? allowedExtensions}) {
@@ -224,13 +243,19 @@ class BrowserFilePickerIO implements PickerIO {
   }
 }
 
+PickerIO createDefaultPickerIO({
+  bool Function()? isRemote,
+  FolderPicker folderPicker = const NoopFolderPicker(),
+  DirectoryPicker? directoryPicker,
+}) => BrowserFilePickerIO(directoryPicker: directoryPicker);
+
 IOService getIOService({
-  required IOServiceConfig config,
   required PickerIO picker,
+  String settingsPrefix = 'app.settings.',
   LocalSettingsIO? localSettings,
 }) => WasmIOService(
-  config: config,
   picker: picker,
+  settingsPrefix: settingsPrefix,
   localSettings:
-      localSettings ?? BrowserLocalSettingsIO(prefix: config.settingsPrefix),
+      localSettings ?? BrowserLocalSettingsIO(prefix: settingsPrefix),
 );

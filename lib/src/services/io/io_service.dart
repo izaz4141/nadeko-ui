@@ -1,13 +1,29 @@
-import 'io_service_base.dart';
-import 'io_service_stub.dart'
-    if (dart.library.io) 'io_service_native.dart'
-    if (dart.library.js_interop) 'io_service_wasm.dart';
+import '../../interfaces/folder_picker.dart';
+import 'base.dart';
+import 'stub.dart'
+    if (dart.library.io) 'native.dart'
+    if (dart.library.js_interop) 'wasm.dart'
+    as platform;
 
-export 'io_service_base.dart';
+export 'base.dart';
 
 IOService createIOService({
-  required IOServiceConfig config,
   required PickerIO picker,
+  String settingsPrefix = 'app.settings.',
   LocalSettingsIO? localSettings,
-}) =>
-    getIOService(config: config, picker: picker, localSettings: localSettings);
+}) => platform.getIOService(
+  picker: picker,
+  settingsPrefix: settingsPrefix,
+  localSettings: localSettings,
+);
+
+/// Builds the platform picker with app-supplied policy.
+PickerIO createDefaultPickerIO({
+  bool Function()? isRemote,
+  FolderPicker folderPicker = const NoopFolderPicker(),
+  DirectoryPicker? directoryPicker,
+}) => platform.createDefaultPickerIO(
+  isRemote: isRemote,
+  folderPicker: folderPicker,
+  directoryPicker: directoryPicker,
+);

@@ -6,10 +6,10 @@ import 'package:nadeko_ui/nadeko_ui.dart';
 /// In-memory [IOService] for CLI and picker tests.
 class FakeIOService implements IOService {
   FakeIOService({
-    this.existingFiles = const {},
+    Set<String> existingFiles = const {},
     this.env = const {},
     this.cookies = const {},
-  });
+  }) : existingFiles = {...existingFiles};
 
   final Set<String> existingFiles;
   final Map<String, String> env;
@@ -40,19 +40,28 @@ class FakeIOService implements IOService {
   Future<String> getDownloadsDir() async => '/downloads';
 
   @override
-  Future<String> getDatabasePath() async => '/config/data/app.db';
-
-  @override
-  Future<String> getTorrentPersistencePath() async => '/config/data/torrents';
-
-  @override
   Future<String> getTempDir() async => '/tmp';
 
   @override
   Future<String> readFile(String path) async => '';
 
   @override
-  Future<void> writeFile(String path, String content) async {}
+  Future<void> writeFile(String path, String content) async =>
+      existingFiles.add(path);
+
+  @override
+  Future<void> deleteFile(String path) async => existingFiles.remove(path);
+
+  @override
+  String get executablePath => '/app';
+
+  @override
+  Future<LocalChannel> connect(String host, int port) async =>
+      throw UnsupportedError('No sockets in FakeIOService');
+
+  @override
+  Future<LocalServer> bind(String host, {int port = 0}) async =>
+      throw UnsupportedError('No sockets in FakeIOService');
 
   @override
   Future<void> createDirectory(String path, {bool recursive = false}) async {}
@@ -74,6 +83,12 @@ class FakeIOService implements IOService {
 
   @override
   Future<void> setPermissions(String path, String mode) async {}
+
+  @override
+  Future<bool> openPath(String path) async => true;
+
+  @override
+  Future<bool> revealInFolder(String path) async => true;
 
   @override
   Future<PickFileResult?> pickFile({List<String>? allowedExtensions}) async =>

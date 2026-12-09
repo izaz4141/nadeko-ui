@@ -1,9 +1,9 @@
-import 'dart:io';
-
 import 'package:win32_registry/win32_registry.dart';
 
 import '../../interfaces/file_type_registry.dart';
 import '../../interfaces/log_sink.dart';
+import '../io/io_service.dart';
+import '../platform_service.dart';
 import 'base.dart';
 
 /// Offers the running build to Windows as a handler for the registered types.
@@ -13,9 +13,10 @@ import 'base.dart';
 /// `Software\Classes\.mp3`, and `UserChoice` is hash protected anyway, so the
 /// user always picks the app themselves.
 class _FileAssociationNative implements FileAssociationService {
-  _FileAssociationNative({required this.registry, this.log});
+  _FileAssociationNative({required this.registry, required this.io, this.log});
 
   final FileTypeRegistry registry;
+  final IOService io;
   final LogSink? log;
 
   static const String _commandSuffix = r'\shell\open\command';
@@ -32,9 +33,9 @@ class _FileAssociationNative implements FileAssociationService {
   bool isRegistered() {
     // Linux and macOS register through their desktop entry and Info.plist
     // instead, so there is nothing this process can check or change there.
-    if (Platform.isLinux || Platform.isMacOS) return true;
+    if (PlatformService.isLinux || PlatformService.isMacOS) return true;
 
-    if (!Platform.isWindows) return false;
+    if (!PlatformService.isWindows) return false;
 
     final command = _command();
     try {
@@ -50,11 +51,11 @@ class _FileAssociationNative implements FileAssociationService {
 
   @override
   Future<void> register() async {
-    if (Platform.isLinux || Platform.isMacOS) return;
-    if (!Platform.isWindows) return;
+    if (PlatformService.isLinux || PlatformService.isMacOS) return;
+    if (!PlatformService.isWindows) return;
     try {
       final command = _command();
-      final exe = Platform.resolvedExecutable;
+      final exe = io.executablePath;
       _registerProgId(exe, command);
       _registerOpenWith();
     } catch (e, s) {
@@ -69,7 +70,7 @@ class _FileAssociationNative implements FileAssociationService {
 
   void _log(String message, LogLevel level) => log?.call(message, level);
 
-  String _command() => '"${Platform.resolvedExecutable}" "%1"';
+  String _command() => '"${io.executablePath}" "%1"';
 
   String? _readDefault(String path) => _readValue(path, '');
 
@@ -133,5 +134,6 @@ class _FileAssociationNative implements FileAssociationService {
 
 FileAssociationService getFileAssociationService({
   required FileTypeRegistry registry,
+  required IOService io,
   LogSink? log,
-}) => _FileAssociationNative(registry: registry, log: log);
+}) => _FileAssociationNative(registry: registry, io: io, log: log);

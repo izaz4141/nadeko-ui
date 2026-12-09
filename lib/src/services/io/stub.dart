@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
-import 'io_service_base.dart';
+import '../../interfaces/folder_picker.dart';
+import '../../interfaces/local_channel.dart';
+import 'base.dart';
 
 class StubIOService implements IOService {
   const StubIOService();
@@ -14,15 +16,15 @@ class StubIOService implements IOService {
   @override
   Future<String> getDownloadsDir() async => _unsupported();
   @override
-  Future<String> getDatabasePath() async => _unsupported();
-  @override
-  Future<String> getTorrentPersistencePath() async => _unsupported();
+  Future<String> getTempDir() async => _unsupported();
   @override
   Future<bool> fileExists(String path) async => _unsupported();
   @override
   Future<String> readFile(String path) async => _unsupported();
   @override
   Future<void> writeFile(String path, String content) async => _unsupported();
+  @override
+  Future<void> deleteFile(String path) async => _unsupported();
   @override
   Future<void> createDirectory(String path, {bool recursive = false}) async =>
       _unsupported();
@@ -34,12 +36,22 @@ class StubIOService implements IOService {
   Future<void> writeFileBytes(String path, Uint8List bytes) async =>
       _unsupported();
   @override
+  String get executablePath => '';
+  @override
+  Future<LocalChannel> connect(String host, int port) async => _unsupported();
+  @override
+  Future<LocalServer> bind(String host, {int port = 0}) async => _unsupported();
+  @override
   Future<Uri?> pickDirectory(
     BuildContext context, {
     String? initialPath,
   }) async => null;
   @override
   Future<void> setPermissions(String path, String mode) async {}
+  @override
+  Future<bool> openPath(String path) async => false;
+  @override
+  Future<bool> revealInFolder(String path) async => false;
   @override
   String? getCookie(String name) => _unsupported();
   @override
@@ -53,8 +65,6 @@ class StubIOService implements IOService {
   Future<bool> writeLocalSettings(Map<String, dynamic> values) async =>
       _unsupported();
   @override
-  Future<String> getTempDir() async => _unsupported();
-  @override
   Future<void> downloadBytes(String name, Uint8List bytes) async {}
   @override
   void writeLine(String line) {}
@@ -62,8 +72,14 @@ class StubIOService implements IOService {
   void exit(int code) => _unsupported();
 }
 
+PickerIO createDefaultPickerIO({
+  bool Function()? isRemote,
+  FolderPicker folderPicker = const NoopFolderPicker(),
+  DirectoryPicker? directoryPicker,
+}) => const NoopPickerIO();
+
 IOService getIOService({
-  required IOServiceConfig config,
   required PickerIO picker,
+  String settingsPrefix = 'app.settings.',
   LocalSettingsIO? localSettings,
 }) => const StubIOService();

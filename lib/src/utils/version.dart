@@ -1,10 +1,3 @@
-import 'dart:async';
-
-import '../interfaces/log_sink.dart';
-import '../interfaces/update_backend.dart';
-
-export '../interfaces/update_backend.dart';
-
 /// Compares two dotted version strings.
 ///
 /// Returns a positive number when [a] is newer, negative when older, and zero
@@ -74,52 +67,4 @@ class _ParsedVersion {
 
     return _ParsedVersion(numbers, prerelease);
   }
-}
-
-/// Checks for and installs updates through the app's [UpdateBackend].
-///
-/// The package owns the comparison and the user-facing progress contract; the
-/// app owns where releases come from and how an artifact is installed.
-class Updater {
-  Updater({required this.backend, this.log});
-
-  final UpdateBackend backend;
-  final LogSink? log;
-
-  /// Returns the newest release when it is newer than the running build.
-  Future<VersionInfo?> checkForUpdate({bool checkNightly = false}) async {
-    try {
-      final current = await backend.currentVersion();
-      final shouldCheckNightly = current.contains('-') || checkNightly;
-
-      final latest = await backend.fetchLatest(nightly: shouldCheckNightly);
-      if (latest == null || latest.version.isEmpty) return null;
-
-      if (compareVersions(latest.version, current) > 0) return latest;
-      return null;
-    } catch (e) {
-      _log('Error checking for updates: $e', LogLevel.error);
-      return null;
-    }
-  }
-
-  /// Checks and, when an update exists, hands it to the backend to install.
-  ///
-  /// Returns `null` when the app is up to date or the platform cannot
-  /// self-update, otherwise whatever the backend reports.
-  Future<bool?> checkAndUpdate({
-    void Function(double progress)? onProgress,
-  }) async {
-    final version = await checkForUpdate();
-    if (version == null) return null;
-
-    try {
-      return await backend.downloadAndInstall(version, onProgress: onProgress);
-    } catch (e) {
-      _log('Error installing update: $e', LogLevel.error);
-      return false;
-    }
-  }
-
-  void _log(String message, LogLevel level) => log?.call(message, level);
 }

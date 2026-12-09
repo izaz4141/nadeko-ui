@@ -1,26 +1,26 @@
-import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 // Prefixed so `exit` can reach `dart:io` without calling itself.
 import 'dart:io' as io;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:synchronized/synchronized.dart';
 
 import '../../interfaces/folder_picker.dart';
-import 'io_service_base.dart';
+import '../../interfaces/local_channel.dart';
+import 'base.dart';
 
 /// File-system implementation for desktop and mobile.
 class NativeIOService implements IOService {
   NativeIOService({
-    required this.config,
     required this.picker,
     this.localSettings = const NoopLocalSettingsIO(),
   });
 
-  final IOServiceConfig config;
   final PickerIO picker;
   final LocalSettingsIO localSettings;
 
@@ -48,12 +48,7 @@ class NativeIOService implements IOService {
   }
 
   @override
-  Future<String> getDatabasePath() async =>
-      config.databasePath(await getConfigDir());
-
-  @override
-  Future<String> getTorrentPersistencePath() async =>
-      config.torrentPersistencePath(await getConfigDir());
+  Future<String> getTempDir() async => (await getTemporaryDirectory()).path;
 
   @override
   Future<bool> fileExists(String path) => File(path).exists();
@@ -66,6 +61,12 @@ class NativeIOService implements IOService {
   Future<void> writeFile(String path, String content) async {
     await File(path).parent.create(recursive: true);
     await _getLock(path).synchronized(() => File(path).writeAsString(content));
+  }
+
+  @override
+  Future<void> deleteFile(String path) async {
+    final file = File(path);
+    if (await file.exists()) await file.delete();
   }
 
   @override
@@ -83,6 +84,21 @@ class NativeIOService implements IOService {
   Future<void> writeFileBytes(String path, Uint8List bytes) async {
     await File(path).parent.create(recursive: true);
     await _getLock(path).synchronized(() => File(path).writeAsBytes(bytes));
+  }
+
+  @override
+  String get executablePath => Platform.resolvedExecutable;
+
+  @override
+  Future<LocalChannel> connect(String host, int port) async {
+    final socket = await Socket.connect(host, port);
+    return _SocketChannel(socket);
+  }
+
+  @override
+  Future<LocalServer> bind(String host, {int port = 0}) async {
+    final server = await ServerSocket.bind(host, port);
+    return _SocketServer(server);
   }
 
   @override
@@ -105,7 +121,46 @@ class NativeIOService implements IOService {
   }
 
   @override
-  Future<String> getTempDir() async => (await getTemporaryDirectory()).path;
+  Future<bool> openPath(String path) async {
+    try {
+      if (Platform.isAndroid || Platform.isIOS) {
+        final result = await OpenFilex.open(path);
+        return result.type == ResultType.done;
+      }
+      if (Platform.isWindows) {
+        await Process.run('cmd', ['/c', 'start', '', path]);
+      } else if (Platform.isMacOS) {
+        await Process.run('open', [path]);
+      } else {
+        await Process.run('xdg-open', [path]);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> revealInFolder(String path) async {
+    try {
+      if (Platform.isWindows) {
+        await Process.run('explorer', ['/select,', path]);
+        return true;
+      }
+      if (Platform.isMacOS) {
+        await Process.run('open', ['-R', path]);
+        return true;
+      }
+      if (Platform.isLinux) {
+        await Process.run('xdg-open', [File(path).parent.path]);
+        return true;
+      }
+      final result = await OpenFilex.open(File(path).parent.path);
+      return result.type == ResultType.done;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Future<void> downloadBytes(String name, Uint8List bytes) async {}
@@ -165,12 +220,54 @@ class FilePickerIO implements PickerIO {
   }
 }
 
+class _SocketChannel implements LocalChannel {
+  _SocketChannel(this._socket);
+
+  final Socket _socket;
+
+  @override
+  Future<void> send(String message) async {
+    _socket.write(message);
+    await _socket.flush();
+    await _socket.close();
+  }
+}
+
+class _SocketServer implements LocalServer {
+  _SocketServer(this._server);
+
+  final ServerSocket _server;
+
+  @override
+  int get port => _server.port;
+
+  @override
+  Stream<String> get messages => _server.asyncMap(_readAll);
+
+  Future<String> _readAll(Socket socket) async {
+    final buffer = StringBuffer();
+    await for (final data in socket) {
+      buffer.write(utf8.decode(data, allowMalformed: true));
+    }
+    return buffer.toString();
+  }
+
+  @override
+  Future<void> close() => _server.close();
+}
+
+PickerIO createDefaultPickerIO({
+  bool Function()? isRemote,
+  FolderPicker folderPicker = const NoopFolderPicker(),
+  DirectoryPicker? directoryPicker,
+}) =>
+    FilePickerIO(isRemote: isRemote ?? () => false, folderPicker: folderPicker);
+
 IOService getIOService({
-  required IOServiceConfig config,
   required PickerIO picker,
+  String settingsPrefix = 'app.settings.',
   LocalSettingsIO? localSettings,
 }) => NativeIOService(
-  config: config,
   picker: picker,
   localSettings: localSettings ?? const NoopLocalSettingsIO(),
 );

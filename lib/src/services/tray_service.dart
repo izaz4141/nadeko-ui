@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:tray_manager/tray_manager.dart';
 
 import '../interfaces/log_sink.dart';
 import '../interfaces/tray_config.dart';
+import 'platform_service.dart';
 
 export '../interfaces/tray_config.dart';
 
@@ -26,7 +25,7 @@ class TrayService {
     _icon = icon;
 
     final image = ImageAsset.fromAsset(
-      Platform.isWindows ? config.iconWindows : config.iconOther,
+      PlatformService.isWindows ? config.iconWindows : config.iconOther,
     );
     if (image != null) {
       icon.icon = image;

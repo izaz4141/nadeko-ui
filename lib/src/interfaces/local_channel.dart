@@ -11,16 +11,3 @@ abstract interface class LocalServer {
   Stream<String> get messages;
   Future<void> close();
 }
-
-/// Transport and lock-file seam for the single-instance protocol.
-abstract interface class LocalChannelIO {
-  Future<LocalChannel> connect(int port);
-  Future<LocalServer> bind();
-
-  Future<bool> lockExists(String path);
-  Future<String> readLock(String path);
-  Future<void> writeLock(String path, String content);
-  Future<void> deleteLock(String path);
-
-  void exitProcess(int code);
-}
